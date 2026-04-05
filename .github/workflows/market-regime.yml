@@ -63,6 +63,19 @@ jobs:
           path: reports/market_overview_latest.html
           if-no-files-found: error
 
+      - name: Render PNG snapshot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wkhtmltopdf
+          wkhtmltoimage --quality 90 --width 1440 reports/market_overview_latest.html reports/market_overview_latest.png
+
+      - name: Upload PNG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-regime-report-png
+          path: reports/market_overview_latest.png
+          if-no-files-found: error
+
       - name: Prepare Pages artifact
         run: |
           mkdir -p pages
@@ -89,6 +102,10 @@ jobs:
             -d chat_id="${TELEGRAM_CHAT_ID}" \
             -d parse_mode="Markdown" \
             --data-urlencode "text=${MSG}"
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto" \
+            -F chat_id="${TELEGRAM_CHAT_ID}" \
+            -F photo=@reports/market_overview_latest.png \
+            -F caption="Market Regime snapshot (PNG)"
 
   deploy-pages:
     runs-on: ubuntu-latest
