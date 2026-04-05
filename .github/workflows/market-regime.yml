@@ -22,6 +22,8 @@ jobs:
       ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
       TRADIER_API_KEY: ${{ secrets.TRADIER_API_KEY }}
       USE_YFINANCE: "1"
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
     steps:
       - name: Checkout
@@ -70,6 +72,23 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: pages
+
+      - name: Notify Telegram (optional)
+        if: ${{ env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
+        run: |
+          REGIME=$(uv run python -c "
+          import sys; sys.path.insert(0, '.')
+          from scripts.collectors import collect_market_data
+          from scripts.scoring import build_snapshot
+          s = build_snapshot(collect_market_data())
+          print(s.get('regime', 'N/A'))
+          " 2>/dev/null || echo "N/A")
+          DATE=$(date -u '+%Y-%m-%d %H:%M UTC')
+          MSG="$(printf '📊 *Market Regime Report*\n%s\nRegime: *%s*\nhttps://xrichini.github.io/market-regime/' "$DATE" "$REGIME")"
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${TELEGRAM_CHAT_ID}" \
+            -d parse_mode="Markdown" \
+            --data-urlencode "text=${MSG}"
 
   deploy-pages:
     runs-on: ubuntu-latest
